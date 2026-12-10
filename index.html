@@ -1,15 +1,14 @@
 <!--
-- 版本号：v1.3.1
+- 版本号：v1.3.2
 - 归档人：echa chen
-- 说明：和平之后音乐分享（独立 HTML 版）- 统一采用 v1.3.1 轻玻璃卡片 UI 设计风格。
-- 1. 保留本页原有的 #ebebeb 浅灰背景，顶部播放控制区采用 v1.3.1 悬浮半透明白玻璃卡片，
--    配圆角状态胶囊、圆角歌单高亮行与冷启动微光骨架屏，歌单改为自适应全屏独立滚动。
-- 2. 移除 via.placeholder.com 外链封面，改用纯前端内联 SVG 渐变封面（零网络请求、零超时）。
-- 3. 锁定 aplayer@1.10.1 CDN 并添加 preconnect/dns-prefetch；开启 preload:'metadata' 防止偷跑下载整首 MP3。
-- 4. 新增 localStorage 本地缓存秒开 + 后台静默同步 GitHub 歌单（避免 GitHub 403 限速导致空白），
--    播歌时检测到新歌单自动显示“更新歌单”按钮，不打断听歌。
-- 5. 完整移植防跳动丝滑居中滚动逻辑，并支持网址参数 ?track=歌名 直达指定歌曲。
-- 日期时间：2026-12-10 06:53 (America/New_York)
+- 说明：和平之后音乐分享（独立 HTML 版）- 按截图还原 v1.2.13 经典极简透明 UI，保留全部提速优化。
+- 1. UI 100% 还原经典透明风格：外层全透明、无白底卡片、无状态胶囊底色、左侧深蓝白边圆角播放按钮、
+-    进度条下方正中粗体黑字歌名（无分割线）、原版透明歌单行距与文字样式。
+- 2. 移除 via.placeholder.com 外链封面，改用 #1f3a8a 深蓝纯色内联 SVG（零网络请求、零超时，外观与原版一致）。
+- 3. 锁定 aplayer@1.10.1 CDN 并添加 preconnect/dns-prefetch；开启 preload:'metadata' 防止打开时偷跑下载整首 MP3。
+- 4. 保留 localStorage 本地缓存秒开 + 后台静默同步 GitHub（避免 403 限速白屏）；播歌中若有新歌则显示轻量更新按钮。
+- 5. 完整保留防跳动丝滑居中滚动与 ?track=歌名 直达功能。
+- 日期时间：2026-12-10 06:58 (America/New_York)
 - 时区锁定：强制锁定纽约时间 (America/New_York)
 -->
 <!DOCTYPE html>
@@ -17,7 +16,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>音乐分享</title>
+<title>和平之后音乐分享</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="dns-prefetch" href="https://api.github.com">
 <link rel="dns-prefetch" href="https://raw.githubusercontent.com">
@@ -31,8 +30,7 @@ html, body {
   overflow: hidden;
   width: 100%;
   height: 100%;
-  background: #ebebeb; /* 保留原有的浅灰色背景，衬托悬浮玻璃卡片 */
-  -webkit-font-smoothing: antialiased;
+  background: transparent; /* 全透明背景，可直接融入父页面花纹；若单独打开想改浅灰可换成 #ebebeb */
 }
 
 .wrapper {
@@ -43,7 +41,7 @@ html, body {
   align-items: flex-start;
   background: transparent;
   padding: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'PingFang SC', sans-serif;
+  font-family: 'Segoe UI', system-ui, sans-serif;
   box-sizing: border-box;
 }
 
@@ -54,8 +52,10 @@ html, body {
   display: flex;
   flex-direction: column;
   background: transparent;
-  padding: 20px 14px 0 14px;
-  border-radius: 20px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 25px 15px 0 15px;
+  border-radius: 25px;
   border: none;
   box-shadow: none;
   box-sizing: border-box;
@@ -64,82 +64,35 @@ html, body {
 .header {
   color: rgb(31, 58, 138);
   text-align: center;
-  margin-bottom: 14px;
+  margin-bottom: 15px;
   flex-shrink: 0;
 }
 
 .header h2 {
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  font-size: 1.32rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  font-size: 1.3rem;
   margin: 0;
-}
-
-.status-row {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  min-height: 24px;
 }
 
 #status {
-  display: inline-flex;
-  align-items: center;
-  font-size: 13px !important;
-  color: rgba(31, 58, 138, 0.78) !important;
-  background: rgba(31, 58, 138, 0.06);
-  padding: 3px 12px;
-  border-radius: 999px;
-  margin: 0;
-  line-height: 1.4;
+  font-size: 15px !important;
+  opacity: 0.85 !important;
+  margin: 5px 0 0 0;
 }
 
+/* 仅在正在播歌且后台检测到新歌单时显示的轻量按钮，平时隐藏不占空间 */
 #refreshBtn {
   display: none;
-  border: none;
-  background: rgb(31, 58, 138);
-  color: #ffffff;
+  margin-left: 8px;
+  border: 1px solid rgba(31, 58, 138, 0.35);
+  background: rgba(31, 58, 138, 0.08);
+  color: rgb(31, 58, 138);
   font-size: 12px;
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 999px;
   cursor: pointer;
-  font-family: inherit;
-  transition: opacity 0.2s ease, transform 0.15s ease;
-}
-
-#refreshBtn:active {
-  transform: scale(0.96);
-}
-
-/* 首次无缓存时的骨架屏 */
-#skeleton {
-  display: none;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 4px;
-}
-
-.sk-deck {
-  height: 128px;
-  border-radius: 16px;
-  background: linear-gradient(90deg, rgba(255,255,255,0.5) 25%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0.5) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.3s infinite linear;
-}
-
-.sk-row {
-  height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(90deg, rgba(31,58,138,0.04) 25%, rgba(31,58,138,0.09) 50%, rgba(31,58,138,0.04) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.3s infinite linear;
-}
-
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  vertical-align: middle;
 }
 
 #player {
@@ -158,34 +111,23 @@ html, body {
   height: 100% !important;
   display: flex !important;
   flex-direction: column !important;
-  font-family: inherit !important;
 }
 
-/* 顶部播放控制区：v1.3.1 轻玻璃悬浮卡片 */
 .aplayer .aplayer-body {
   height: auto !important;
   overflow: visible !important;
   flex-shrink: 0 !important;
-  background: rgba(255, 255, 255, 0.82) !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
-  border: 1px solid rgba(31, 58, 138, 0.1) !important;
-  border-radius: 16px !important;
-  box-shadow: 0 8px 24px rgba(31, 58, 138, 0.08) !important;
-  padding: 14px 16px !important;
-  margin-bottom: 12px !important;
-  box-sizing: border-box !important;
+  padding-top: 4px !important; /* 预留顶部安全距离，防止图标切边 */
 }
 
-/* 左侧封面与播放按钮 */
+/* 左侧 52px 深蓝封面方块，与右侧控制器和进度条完全对齐 */
 .aplayer .aplayer-pic {
   width: 52px !important;
   height: 52px !important;
-  border-radius: 12px !important;
+  border-radius: 10px !important;
   float: left !important;
   margin: 0 !important;
-  background-color: #eef4ff !important;
-  box-shadow: inset 0 0 0 1px rgba(31, 58, 138, 0.08) !important;
+  background-color: #1f3a8a !important;
 }
 
 .aplayer .aplayer-pic .aplayer-button {
@@ -195,33 +137,28 @@ html, body {
   margin: 0 !important;
   width: 38px !important;
   height: 38px !important;
-  border-radius: 10px !important;
-  border: none !important;
-  background: rgb(31, 58, 138) !important;
-  box-shadow: 0 4px 12px rgba(31, 58, 138, 0.32) !important;
+  border-radius: 8px !important;
+  background: rgba(31, 58, 138, 0.9) !important;
+  backdrop-filter: blur(5px);
+  box-shadow: 0 4px 12px rgba(31, 58, 138, 0.3) !important;
   display: flex !important;
   justify-content: center !important;
   align-items: center !important;
-  transition: transform 0.15s ease, background 0.2s ease !important;
-}
-
-.aplayer .aplayer-pic .aplayer-button:active {
-  transform: translate(-50%, -50%) scale(0.94) !important;
 }
 
 .aplayer .aplayer-pic .aplayer-button svg {
-  width: 24px !important;
-  height: 24px !important;
-  fill: #ffffff !important;
+  width: 32px !important;
+  height: 32px !important;
+  fill: #fff !important;
 }
 
-/* 控制器信息容器 */
+/* 控制器信息容器：与左侧 52px 封面保持协同间距 */
 .aplayer .aplayer-info {
   background: transparent !important;
   padding: 0 !important;
   height: auto !important;
   flex-shrink: 0 !important;
-  margin: 0 0 0 64px !important;
+  margin: 0 0 0 60px !important;
   display: flex !important;
   flex-direction: column-reverse !important;
   position: relative !important;
@@ -238,14 +175,14 @@ html, body {
   background: transparent !important;
 }
 
-/* 时间及控制图标容器：36px 高度防止图标切边 */
+/* 时间及控制图标容器：36px 高度杜绝切边 */
 .aplayer .aplayer-info .aplayer-controller .aplayer-time {
   display: flex !important;
   justify-content: space-around !important;
   width: 100% !important;
   height: 36px !important;
   align-items: center !important;
-  padding: 0 4px 4px 4px !important;
+  padding: 0 5px 4px 5px !important;
   border: none !important;
   background: none !important;
   box-sizing: border-box !important;
@@ -253,29 +190,23 @@ html, body {
 
 .aplayer .aplayer-info .aplayer-controller .aplayer-time .aplayer-time-inner {
   display: inline !important;
-  color: #64748b !important;
-  font-size: 14px !important;
-  font-variant-numeric: tabular-nums !important;
+  color: #666 !important;
+  font-size: 14.5px !important;
 }
 
 .aplayer .aplayer-info .aplayer-controller .aplayer-time .aplayer-ptime {
   color: rgb(31, 58, 138) !important;
-  font-weight: 700 !important;
+  font-weight: bold;
 }
 
 .aplayer .aplayer-info .aplayer-controller .aplayer-time .aplayer-dtime {
-  color: #94a3b8 !important;
+  color: #999 !important;
 }
 
 .aplayer .aplayer-icon {
-  width: 26px !important;
-  height: 26px !important;
-  opacity: 0.9 !important;
-  transition: opacity 0.15s ease !important;
-}
-
-.aplayer .aplayer-icon:hover {
-  opacity: 1 !important;
+  width: 28px !important;
+  height: 28px !important;
+  opacity: 0.95 !important;
 }
 
 .aplayer .aplayer-icon svg {
@@ -284,59 +215,38 @@ html, body {
   fill: rgb(31, 58, 138) !important;
 }
 
-/* 进度条 */
 .aplayer .aplayer-info .aplayer-controller .aplayer-bar-wrap {
-  padding: 6px 0 !important;
+  padding: 4px 0 !important;
   margin: 0 !important;
 }
 
 .aplayer .aplayer-info .aplayer-controller .aplayer-bar-wrap .aplayer-bar {
-  background: rgba(31, 58, 138, 0.12) !important;
-  height: 4px !important;
-  border-radius: 999px !important;
-}
-
-.aplayer .aplayer-info .aplayer-controller .aplayer-bar-wrap .aplayer-bar .aplayer-loaded {
-  background: rgba(31, 58, 138, 0.2) !important;
-  height: 4px !important;
-  border-radius: 999px !important;
+  background: rgba(0, 0, 0, 0.1) !important;
+  height: 3px !important;
 }
 
 .aplayer .aplayer-info .aplayer-controller .aplayer-bar-wrap .aplayer-bar .aplayer-played {
   background: rgb(31, 58, 138) !important;
-  height: 4px !important;
-  border-radius: 999px !important;
 }
 
-.aplayer .aplayer-info .aplayer-controller .aplayer-bar-wrap .aplayer-bar .aplayer-played .aplayer-thumb {
-  width: 12px !important;
-  height: 12px !important;
-  margin-top: -4px !important;
-  background: rgb(31, 58, 138) !important;
-  border: 2px solid #ffffff !important;
-  box-shadow: 0 1px 4px rgba(31, 58, 138, 0.35) !important;
-}
-
-/* 歌曲标题：在卡片正中 */
+/* 歌曲标题：位于进度条与播放清单的正正中间 */
 .aplayer .aplayer-info .aplayer-music {
   height: auto !important;
   overflow: visible !important;
-  margin: 14px 0 2px -64px !important;
-  width: calc(100% + 64px) !important;
+  margin: 18px 0 16px -60px !important;
+  width: calc(100% + 60px) !important;
   text-align: center !important;
   border: none !important;
   display: block !important;
-  padding-top: 10px !important;
-  border-top: 1px solid rgba(31, 58, 138, 0.08) !important;
 }
 
 .aplayer .aplayer-info .aplayer-music .aplayer-title {
-  color: #0f172a !important;
-  font-size: 1.18rem !important;
+  color: #000000 !important;
+  font-size: 1.25rem !important;
   display: inline-block !important;
-  font-weight: 700 !important;
+  font-weight: bold !important;
   line-height: 1.4 !important;
-  padding: 0 4px !important;
+  padding: 0 !important;
   margin: 0 !important;
   overflow: visible !important;
   white-space: normal !important;
@@ -364,9 +274,9 @@ html, body {
 .aplayer .aplayer-list ol {
   max-height: 100% !important;
   scrollbar-width: none !important;
-  padding: 2px 2px 0 2px !important;
 }
 
+/* 最后一首歌下方 140px 留白 */
 .aplayer .aplayer-list ol::after {
   content: "";
   display: block;
@@ -382,60 +292,22 @@ html, body {
 }
 
 .aplayer .aplayer-list ol li {
-  position: relative !important;
-  display: flex !important;
-  align-items: center !important;
   border: none !important;
-  border-radius: 10px !important;
-  color: #334155 !important;
-  padding: 6px 14px 6px 16px !important;
-  margin: 2px 0 !important;
-  height: auto !important;
-  min-height: 36px !important;
-  line-height: 1.45 !important;
-  font-size: 15.5px !important;
-  box-sizing: border-box !important;
-  transition: background 0.16s ease, color 0.16s ease !important;
-}
-
-.aplayer .aplayer-list ol li .aplayer-list-index {
-  flex-shrink: 0 !important;
-  min-width: 24px !important;
-  color: #94a3b8 !important;
-  font-size: 13px !important;
-  font-variant-numeric: tabular-nums !important;
-  margin-right: 8px !important;
-}
-
-.aplayer .aplayer-list ol li .aplayer-list-title {
-  flex: 1 !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
+  color: #444 !important;
+  padding: 2px 14px !important;
+  font-size: 16px !important;
 }
 
 .aplayer .aplayer-list ol li:hover {
-  background: rgba(31, 58, 138, 0.06) !important;
+  background: rgba(31, 58, 138, 0.05) !important;
 }
 
 .aplayer .aplayer-list ol li.aplayer-list-light {
-  background: rgba(31, 58, 138, 0.11) !important;
-  color: rgb(31, 58, 138) !important;
-  font-weight: 600 !important;
-}
-
-.aplayer .aplayer-list ol li.aplayer-list-light .aplayer-list-index {
-  color: rgb(31, 58, 138) !important;
+  background: rgba(31, 58, 138, 0.1) !important;
 }
 
 .aplayer .aplayer-list ol li .aplayer-list-cur {
   background: rgb(31, 58, 138) !important;
-  width: 3px !important;
-  height: 18px !important;
-  border-radius: 999px !important;
-  left: 5px !important;
-  top: 50% !important;
-  transform: translateY(-50%) !important;
 }
 
 .loading-dot {
@@ -445,8 +317,8 @@ html, body {
   border: 2px solid rgba(31, 58, 138, 0.2);
   border-radius: 50%;
   border-top-color: rgb(31, 58, 138);
-  animation: spin 0.9s linear infinite;
-  margin-right: 6px;
+  animation: spin 1s linear infinite;
+  margin-right: 5px;
   vertical-align: middle;
 }
 
@@ -461,21 +333,8 @@ html, body {
   <div class="main-card">
     <div class="header">
       <h2>音乐分享</h2>
-      <div class="status-row">
-        <p id="status"><span class="loading-dot"></span>加载中...</p>
-        <button id="refreshBtn" type="button">更新歌单</button>
-      </div>
+      <p id="status"><span id="statusText">连接中...</span><button id="refreshBtn" type="button">更新歌单</button></p>
     </div>
-
-    <div id="skeleton" aria-hidden="true">
-      <div class="sk-deck"></div>
-      <div class="sk-row"></div>
-      <div class="sk-row"></div>
-      <div class="sk-row"></div>
-      <div class="sk-row"></div>
-      <div class="sk-row"></div>
-    </div>
-
     <div id="player"></div>
   </div>
 </div>
@@ -493,10 +352,10 @@ const CONFIG = {
 // 读取网址参数 ?track=歌名（自动解码中文）
 const INITIAL_TRACK = (new URLSearchParams(window.location.search).get('track') || '').trim();
 
-// 零网络请求内联 SVG 渐变封面（取代容易超时的 via.placeholder.com）
-const INLINE_COVER_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23eff4ff'/%3E%3Cstop offset='100%25' stop-color='%23dbeafe'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='12' fill='url(%23g)'/%3E%3C/svg%3E";
+// 零网络请求深蓝内联 SVG 封面（与播放按钮底色一致，替代 via.placeholder.com）
+const INLINE_COVER_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='52'%3E%3Crect width='52' height='52' fill='%231f3a8a'/%3E%3C/svg%3E";
 
-// ---- 丝滑防跳动居中滚动 ----
+// ---- 防跳动丝滑居中滚动 ----
 var listGlide_ = null;
 var listGlideUser_ = false;
 function stopListGlide_() {
@@ -538,7 +397,7 @@ function scrollListToIndex(ap, index) {
   glideListTo_(c.ol, c.target);
 }
 
-// ---- 数据处理与本地缓存 ----
+// ---- 数据标准化与本地缓存 ----
 const CACHE_KEY = 'shengyue_music_cache_v1';
 var currentAp_ = null;
 var currentListKey_ = '';
@@ -584,26 +443,25 @@ function saveCache(list) {
   } catch (e) {}
 }
 
-function showSkeleton_(visible) {
-  var sk = document.getElementById('skeleton');
-  if (sk) sk.style.display = visible ? 'flex' : 'none';
+function setStatus_(text, isHtml) {
+  var el = document.getElementById('statusText');
+  if (!el) return;
+  if (isHtml) el.innerHTML = text;
+  else el.innerText = text;
 }
 
-function renderPlayer(rawList, statusEl, isOfflineFallback) {
+function renderPlayer(rawList, isOfflineFallback) {
   if (typeof APlayer === 'undefined') {
-    showSkeleton_(false);
-    statusEl.innerText = "播放器组件加载失败，请刷新重试";
+    setStatus_("播放器组件加载失败，请刷新重试", false);
     return;
   }
 
   var musicList = normalizeList_(rawList);
   if (!musicList.length) {
-    showSkeleton_(false);
-    statusEl.innerText = "暂无歌曲，请稍后重试";
+    setStatus_("暂无歌曲，请稍后重试", false);
     return;
   }
 
-  showSkeleton_(false);
   stopListGlide_();
 
   if (currentAp_) {
@@ -687,13 +545,16 @@ function renderPlayer(rawList, statusEl, isOfflineFallback) {
     }
   }
 
-  statusEl.innerText = isOfflineFallback
-    ? "共有 " + musicList.length + " 首圣歌（离线缓存）"
-    : "共有 " + musicList.length + " 首圣歌";
+  setStatus_(
+    isOfflineFallback
+      ? "共有 " + musicList.length + " 首圣歌（离线缓存，可能非最新）"
+      : "共有 " + musicList.length + " 首圣歌",
+    false
+  );
 }
 
-// ---- 从 GitHub 拉取最新歌单（后台静默更新，不阻塞首屏） ----
-async function fetchMusicFromGitHub_(statusEl, renderedAlready) {
+// ---- 从 GitHub 后台静默同步歌单 ----
+async function fetchMusicFromGitHub_(renderedAlready) {
   try {
     const resp = await fetch(`https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/`);
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -708,10 +569,7 @@ async function fetchMusicFromGitHub_(statusEl, renderedAlready) {
 
     const norm = normalizeList_(freshList);
     if (!norm.length) {
-      if (!renderedAlready) {
-        showSkeleton_(false);
-        statusEl.innerText = "同步失败，请稍后重试";
-      }
+      if (!renderedAlready) setStatus_("同步失败，请稍后重试", false);
       return;
     }
 
@@ -719,17 +577,17 @@ async function fetchMusicFromGitHub_(statusEl, renderedAlready) {
     const newKey = listSignature_(norm);
 
     if (!renderedAlready) {
-      renderPlayer(norm, statusEl, false);
+      renderPlayer(norm, false);
       return;
     }
 
     if (newKey === currentListKey_) {
-      statusEl.innerText = "共有 " + norm.length + " 首圣歌";
+      setStatus_("共有 " + norm.length + " 首圣歌", false);
       return;
     }
 
     if (!hasUserPlayed_) {
-      renderPlayer(norm, statusEl, false);
+      renderPlayer(norm, false);
     } else {
       pendingFreshList_ = norm;
       var btn = document.getElementById('refreshBtn');
@@ -738,41 +596,37 @@ async function fetchMusicFromGitHub_(statusEl, renderedAlready) {
         btn.onclick = function() {
           btn.style.display = 'none';
           hasUserPlayed_ = false;
-          renderPlayer(pendingFreshList_, statusEl, false);
+          renderPlayer(pendingFreshList_, false);
         };
       }
     }
   } catch (err) {
     if (!renderedAlready) {
-      showSkeleton_(false);
-      statusEl.innerText = "同步失败，请检查网络";
+      setStatus_("同步失败，请检查网络", false);
     } else {
       var cached = loadCache();
       if (cached && cached.list) {
-        statusEl.innerText = "共有 " + cached.list.length + " 首圣歌（离线缓存）";
+        setStatus_("共有 " + cached.list.length + " 首圣歌（离线缓存，可能非最新）", false);
       }
     }
   }
 }
 
 function initMusicStation() {
-  const statusEl = document.getElementById('status');
   try {
     const cached = loadCache();
-    // 有本地缓存先 0ms 秒开，再后台静默同步 GitHub
+    // 有本地缓存先 0ms 秒开，再后台静默拉取最新歌单
     if (cached && cached.list && cached.list.length) {
-      renderPlayer(cached.list, statusEl, false);
-      fetchMusicFromGitHub_(statusEl, true);
+      renderPlayer(cached.list, false);
+      fetchMusicFromGitHub_(true);
       return;
     }
 
-    // 首次打开无缓存：展示骨架屏并拉取
-    showSkeleton_(true);
-    statusEl.innerHTML = '<span class="loading-dot"></span>同步中...';
-    fetchMusicFromGitHub_(statusEl, false);
+    // 首次打开无缓存时显示同步动画
+    setStatus_('<span class="loading-dot"></span>同步中...', true);
+    fetchMusicFromGitHub_(false);
   } catch (err) {
-    showSkeleton_(false);
-    statusEl.innerText = "初始化出错，请刷新页面";
+    setStatus_("初始化出错，请刷新页面", false);
   }
 }
 
